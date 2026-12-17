@@ -17,7 +17,7 @@ from cs3.gateway.v1beta1.gateway_api_pb2_grpc import GatewayAPIStub
 from cs3.rpc.v1beta1.code_pb2 import CODE_OK
 
 from .cs3client import CS3Client
-from .exceptions import AuthenticationException, SecretNotSetException
+from .exceptions import AuthenticationException, SecretNotSetException, UnavailableException
 from .config import Config
 
 
@@ -88,7 +88,12 @@ class Auth:
                 client_secret=self._client_secret,
             )
             # Send the authentication request to the CS3 Gateway
-            res = self._gateway.Authenticate(req)
+            try:
+                res = self._gateway.Authenticate(req)
+            except grpc.RpcError as e:
+                if e.code() not in (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED):
+                    raise
+                raise UnavailableException(f"Failed to authenticate: {e.details()}") from e
 
             if res.status.code != CODE_OK:
                 self._log.error(f'msg="Failed to authenticate" '

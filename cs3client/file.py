@@ -39,6 +39,8 @@ _GRPC_TO_CS3 = {
     grpc.StatusCode.ABORTED: cs3code.CODE_ABORTED,
     grpc.StatusCode.INVALID_ARGUMENT: cs3code.CODE_INVALID_ARGUMENT,
     grpc.StatusCode.INTERNAL: cs3code.CODE_INTERNAL,
+    grpc.StatusCode.UNAVAILABLE: cs3code.CODE_UNAVAILABLE,
+    grpc.StatusCode.DEADLINE_EXCEEDED: cs3code.CODE_DEADLINE_EXCEEDED,
 }
 
 def _grpc_exc_to_cs3_status(rpc_error: grpc.RpcError) -> cs3status.Status:

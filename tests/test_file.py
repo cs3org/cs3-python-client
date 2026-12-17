@@ -8,6 +8,7 @@ Emails: rasmus.oscar.welander@cern.ch, diogo.castro@cern.ch, giuseppe.lopresti@c
 Last updated: 30/08/2024
 """
 
+import grpc
 import pytest
 from unittest.mock import Mock, patch
 import cs3.rpc.v1beta1.code_pb2 as cs3code
@@ -18,6 +19,7 @@ from cs3client.exceptions import (
     NotFoundException,
     FileLockedException,
     UnknownException,
+    UnavailableException,
 )
 from .fixtures import (  # noqa: F401 (they are used, the framework is not detecting it)
     mock_config,
@@ -36,6 +38,8 @@ from .fixtures import (  # noqa: F401 (they are used, the framework is not detec
         (cs3code.CODE_OK, "resource_info", None, "resource_info"),
         (cs3code.CODE_NOT_FOUND, "Resource not found", NotFoundException, None),
         (cs3code.CODE_UNAUTHENTICATED, "Authentication failed", AuthenticationException, None),
+        (cs3code.CODE_UNAVAILABLE, "Storage provider unavailable", UnavailableException, None),
+        (cs3code.CODE_DEADLINE_EXCEEDED, "Deadline exceeded", UnavailableException, None),
         (-1, "Internal error", UnknownException, None),
     ],
 )
@@ -58,6 +62,40 @@ def test_stat(
             result = file_instance.stat(auth_token, resource)
             assert result == expected_result
 
+
+
+class RpcError(grpc.RpcError):
+    """A gRPC error as the channel raises it, for a call that got no answer."""
+
+    def __init__(self, code):
+        self._code = code
+
+    def code(self):
+        return self._code
+
+    def details(self):
+        return "failed to connect to all addresses"
+
+
+@pytest.mark.parametrize(
+    "grpc_code, expected_exception",
+    [
+        (grpc.StatusCode.UNAVAILABLE, UnavailableException),
+        (grpc.StatusCode.DEADLINE_EXCEEDED, UnavailableException),
+        (grpc.StatusCode.INTERNAL, UnknownException),
+    ],
+)
+def test_stat_grpc_error(file_instance, grpc_code, expected_exception):  # noqa: F811 (not a redefinition)
+    resource = Resource.from_file_ref_and_endpoint(endpoint="", file="testfile")
+    auth_token = ('x-access-token', "some_token")
+
+    with patch.object(file_instance._gateway, "Stat", side_effect=RpcError(grpc_code)):
+        with pytest.raises(expected_exception) as excinfo:
+            file_instance.stat(auth_token, resource)
+
+    # callers that catch UnknownException, as these errors used to be, still catch them
+    assert isinstance(excinfo.value, UnknownException)
+    assert isinstance(excinfo.value, UnavailableException) == (expected_exception is UnavailableException)
 
 @pytest.mark.parametrize(
     "status_code, status_message, expected_exception",

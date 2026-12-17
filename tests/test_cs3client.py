@@ -8,6 +8,13 @@ Emails: rasmus.oscar.welander@cern.ch, diogo.castro@cern.ch, giuseppe.lopresti@c
 Last updated: 30/08/2024
 """
 
+from unittest.mock import patch
+
+import grpc
+import pytest
+
+from cs3client.cs3client import CS3Client
+from cs3client.exceptions import UnavailableException
 from .fixtures import (  # noqa: F401, E402 (they are used, the framework is not detecting it)
     cs3_client_insecure,
     cs3_client_secure,
@@ -80,3 +87,13 @@ def test_cs3client_initialization_insecure(cs3_client_insecure):  # noqa: F811 (
     assert client.file._gateway is not None
     assert client.file._config is not None
     assert client.file._log is not None
+
+
+def test_cs3client_initialization_unreachable(mock_config, mock_logger):  # noqa: F811 (not a redefinition)
+    mock_config["cs3client"]["ssl_enabled"] = "False"
+
+    with patch("cs3client.cs3client.grpc.insecure_channel"), \
+            patch("cs3client.cs3client.grpc.channel_ready_future") as channel_ready_future:
+        channel_ready_future.return_value.result.side_effect = grpc.FutureTimeoutError()
+        with pytest.raises(UnavailableException, match="Failed to connect to Reva"):
+            CS3Client(mock_config, "cs3client", mock_logger)
