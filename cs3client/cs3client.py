@@ -20,6 +20,7 @@ from .app import App
 from .checkpoint import Checkpoint
 from .config import Config
 from .space import Space
+from .exceptions import UnavailableException
 
 
 class CS3Client:
@@ -43,7 +44,7 @@ class CS3Client:
             grpc.channel_ready_future(self.channel).result(timeout=self._config.grpc_timeout)
         except grpc.FutureTimeoutError as e:
             log.error(f'msg="Failed to connect to Reva via GRPC" error="{e}"')
-            raise TimeoutError("Failed to connect to Reva via GRPC")
+            raise UnavailableException("Failed to connect to Reva via GRPC") from e
 
         self._gateway: cs3gw_grpc.GatewayAPIStub = cs3gw_grpc.GatewayAPIStub(self.channel)
         self._status_code_handler: StatusCodeHandler = StatusCodeHandler(self._log, self._config)

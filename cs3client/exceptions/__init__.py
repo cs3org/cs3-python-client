@@ -82,3 +82,13 @@ class UnknownException(Exception):
     def __init__(self, message: str = ""):
         super().__init__(message)
 
+
+class UnavailableException(UnknownException):
+    """
+    Standard error thrown when the gateway cannot be reached or does not answer in time.
+    A subclass of UnknownException, which these errors used to be.
+    """
+
+    def __init__(self, message: str = "Service unavailable"):
+        super().__init__(message)
+
